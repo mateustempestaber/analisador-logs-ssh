@@ -2,7 +2,9 @@
 
 ![Testes](https://github.com/mateustempestaber/analisador-logs-ssh/actions/workflows/testes.yml/badge.svg)
 
-Script em Python que lê um `auth.log` do Linux, conta as tentativas de login SSH que falharam por IP e gera um relatório, marcando os IPs suspeitos.
+Projeto em Python que lê um `auth.log` do Linux, conta as tentativas de login SSH que falharam por IP e marca os IPs suspeitos. Funciona no terminal e como API.
+
+**API no ar:** https://analisador-logs-ssh.onrender.com/docs (plano gratuito: depois de um tempo sem uso, o primeiro acesso pode levar cerca de 1 minuto)
 
 Faz parte do meu laboratório pessoal. Ele automatiza a investigação que fiz manualmente no [Lab SOC 01](https://github.com/mateustempestaber/lab-soc-01-ssh-bruteforce).
 
@@ -34,44 +36,75 @@ python analisador.py /var/log/auth.log     # analisa o log do próprio servidor
 
 Se o arquivo não existir, o script mostra `Erro: arquivo <nome> nao encontrado.` em vez de quebrar.
 
+## API
+
+A API foi feita com FastAPI e tem duas rotas:
+
+| Rota | O que faz |
+|---|---|
+| `GET /` | Responde `{"status": "ok"}`, para saber se a API está no ar |
+| `POST /analisar` | Recebe um arquivo de log e devolve o resultado em JSON |
+
+Para testar pelo navegador, abra o [`/docs`](https://analisador-logs-ssh.onrender.com/docs), escolha `POST /analisar`, clique em "Try it out" e envie o `exemplo_auth.log`. Pelo terminal:
+
+```bash
+curl -F "arquivo=@exemplo_auth.log" https://analisador-logs-ssh.onrender.com/analisar
+```
+
+Resposta:
+
+```json
+{
+  "total_falhas": 6,
+  "falhas_por_ip": {"192.168.1.44": 6},
+  "suspeitos": ["192.168.1.44"]
+}
+```
+
+A API pública é uma demonstração e não tem autenticação. Use o log de exemplo nela, e rode o projeto localmente para analisar logs reais.
+
+Para rodar a API no próprio PC:
+
+```bash
+python -m pip install -r requirements.txt
+python -m uvicorn api:app --reload
+```
+
+Depois, abra http://127.0.0.1:8000/docs.
+
 ## Como usar com Docker
 
-Requisitos: Docker. Não precisa ter Python instalado, porque a imagem já traz o Python.
-
-Construir a imagem:
+Requisitos: Docker. Não precisa ter Python instalado, porque a imagem já traz o Python e as bibliotecas.
 
 ```bash
-git clone https://github.com/mateustempestaber/analisador-logs-ssh.git
-cd analisador-logs-ssh
 docker build -t analisador-logs .
+docker run --rm -p 8000:8000 analisador-logs
 ```
 
-Rodar com o log de exemplo que vai dentro da imagem:
+A API fica disponível em http://127.0.0.1:8000/docs.
 
-```bash
-docker run --rm analisador-logs
-```
-
-Rodar com um log real, usando um volume. A pasta atual do PC é ligada ao `/app` do container: ele lê o `auth.log` da pasta e o `relatorio.txt` é salvo nela.
+Também dá para usar a versão de terminal dentro do container. Com um volume, a pasta atual do PC é ligada ao `/app`: o container lê o log da pasta e salva o `relatorio.txt` nela.
 
 ```bash
 # PowerShell
-docker run --rm -v "${PWD}:/app" analisador-logs
+docker run --rm -v "${PWD}:/app" analisador-logs python analisador.py auth.log
 
-# Linux / Git Bash
-docker run --rm -v "$(pwd):/app" analisador-logs
+# Linux
+docker run --rm -v "$(pwd):/app" analisador-logs python analisador.py auth.log
 ```
 
 | Parte | O que faz |
 |---|---|
 | `build -t analisador-logs .` | Cria a imagem a partir do `Dockerfile` da pasta atual e dá o nome `analisador-logs` |
-| `run` | Cria um container a partir da imagem e roda o `CMD` (`python analisador.py`) |
-| `--rm` | Apaga o container quando o script termina (a imagem continua) |
+| `--rm` | Apaga o container quando ele para (a imagem continua) |
+| `-p 8000:8000` | Liga a porta 8000 do PC à porta 8000 do container |
 | `-v pasta_do_PC:/app` | Liga uma pasta do PC à pasta `/app` do container |
 
-O `Dockerfile` usa a imagem oficial `python:3.12-slim` como base, copia o script e o log de exemplo para `/app` e define o comando que roda quando o container inicia.
+## Deploy
 
-## Exemplo de saída
+A API roda na [Render](https://render.com), que constrói a imagem a partir do `Dockerfile` deste repositório. A variável de ambiente `PORT=8000` informa em qual porta a API atende.
+
+## Exemplo de saída no terminal
 
 ```
 RELATORIO DE LOGINS FALHOS
@@ -106,7 +139,8 @@ O arquivo `.github/workflows/testes.yml` faz o GitHub rodar os testes sozinho a 
 
 | Função | O que faz |
 |---|---|
-| `contar_falhas(caminho)` | Lê o log e devolve um dicionário `{ip: quantidade}` |
+| `contar_falhas_em_linhas(linhas)` | Conta as falhas por IP e devolve um dicionário `{ip: quantidade}`. É usada pelo terminal e pela API |
+| `contar_falhas(caminho)` | Abre o arquivo de log e passa as linhas para a função acima |
 | `montar_relatorio(falhas_por_ip)` | Monta o texto do relatório e marca os IPs suspeitos |
 | `main()` | Lê o caminho do log do argumento (`sys.argv`), junta tudo, trata o erro de arquivo inexistente e salva o relatório |
 
@@ -130,14 +164,16 @@ ValueError: list.index(x): x not in list
 
 ## Arquivos
 
-- `analisador.py`: o script
+- `analisador.py`: a análise e a versão de terminal
+- `api.py`: a API com FastAPI
+- `requirements.txt`: bibliotecas do projeto
 - `test_analisador.py`: testes automatizados com pytest
 - `.github/workflows/testes.yml`: pipeline de CI no GitHub Actions
 - `exemplo_auth.log`: log de exemplo com 6 tentativas falhas, gerado no meu lab
 - `Dockerfile`: receita da imagem Docker do analisador
 - `.gitignore`: impede que o log real do servidor, o relatório gerado e os caches do Python/pytest sejam enviados ao GitHub
 
-O projeto foi versionado com Git e publicado no GitHub por mim (`git init`, `add`, `commit`, `remote`, `push`). Também empacotei o analisador em uma imagem Docker e testei rodando com e sem volume, escrevi os testes com pytest e configurei o GitHub Actions para rodá-los a cada push.
+O projeto foi versionado com Git e publicado no GitHub por mim (`git init`, `add`, `commit`, `remote`, `push`). Também rodei o analisador em Docker, com e sem volume, adicionei os testes e o GitHub Actions e testei a API localmente, no container e na nuvem.
 
 ## Próximos passos
 
