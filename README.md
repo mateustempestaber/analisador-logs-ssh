@@ -1,5 +1,7 @@
 # Analisador de logs SSH
 
+![Testes](https://github.com/mateustempestaber/analisador-logs-ssh/actions/workflows/testes.yml/badge.svg)
+
 Script em Python que lê um `auth.log` do Linux, conta as tentativas de login SSH que falharam por IP e gera um relatório, marcando os IPs suspeitos.
 
 Faz parte do meu laboratório pessoal. Ele automatiza a investigação que fiz manualmente no [Lab SOC 01](https://github.com/mateustempestaber/lab-soc-01-ssh-bruteforce).
@@ -20,11 +22,17 @@ Requisitos: Python 3.
 ```bash
 git clone https://github.com/mateustempestaber/analisador-logs-ssh.git
 cd analisador-logs-ssh
-cp exemplo_auth.log auth.log
-python analisador.py
+python analisador.py exemplo_auth.log
 ```
 
-Para analisar um log real de um servidor Linux, copie o `/var/log/auth.log` do servidor para a pasta do projeto com o nome `auth.log`.
+O caminho do log é passado como argumento. Sem argumento, o script usa o arquivo `auth.log` da pasta atual:
+
+```bash
+python analisador.py                       # usa auth.log
+python analisador.py /var/log/auth.log     # analisa o log do próprio servidor
+```
+
+Se o arquivo não existir, o script mostra `Erro: arquivo <nome> nao encontrado.` em vez de quebrar.
 
 ## Como usar com Docker
 
@@ -75,13 +83,32 @@ Total de falhas: 6
 Relatorio salvo em relatorio.txt
 ```
 
+## Testes automatizados
+
+Os testes ficam em `test_analisador.py` e usam o **pytest**:
+
+```bash
+python -m pip install pytest
+python -m pytest
+```
+
+| Teste | O que confere |
+|---|---|
+| `test_conta_falhas_do_log_de_exemplo` | O log de exemplo dá exatamente 6 falhas do IP `192.168.1.44` |
+| `test_marca_ip_suspeito` | Um IP com 3 falhas (o limite) é marcado como SUSPEITO |
+| `test_nao_marca_ip_abaixo_do_limite` | Um IP com 2 falhas não é marcado |
+
+## Integração contínua (GitHub Actions)
+
+O arquivo `.github/workflows/testes.yml` faz o GitHub rodar os testes sozinho a cada `push` e a cada pull request: ele cria uma máquina Ubuntu, instala o Python 3.12 e o pytest e roda `python -m pytest`. O selo no topo deste README mostra se a última execução passou.
+
 ## Como o código está organizado
 
 | Função | O que faz |
 |---|---|
 | `contar_falhas(caminho)` | Lê o log e devolve um dicionário `{ip: quantidade}` |
 | `montar_relatorio(falhas_por_ip)` | Monta o texto do relatório e marca os IPs suspeitos |
-| `main()` | Junta tudo, trata o erro de arquivo inexistente e salva o relatório |
+| `main()` | Lê o caminho do log do argumento (`sys.argv`), junta tudo, trata o erro de arquivo inexistente e salva o relatório |
 
 ## Problema que encontrei
 
@@ -104,14 +131,16 @@ ValueError: list.index(x): x not in list
 ## Arquivos
 
 - `analisador.py`: o script
+- `test_analisador.py`: testes automatizados com pytest
+- `.github/workflows/testes.yml`: pipeline de CI no GitHub Actions
 - `exemplo_auth.log`: log de exemplo com 6 tentativas falhas, gerado no meu lab
 - `Dockerfile`: receita da imagem Docker do analisador
-- `.gitignore`: impede que o log real do servidor e o relatório gerado sejam enviados ao GitHub
+- `.gitignore`: impede que o log real do servidor, o relatório gerado e os caches do Python/pytest sejam enviados ao GitHub
 
-O projeto foi versionado com Git e publicado no GitHub por mim (`git init`, `add`, `commit`, `remote`, `push`). Também empacotei o analisador em uma imagem Docker e testei rodando com e sem volume.
+O projeto foi versionado com Git e publicado no GitHub por mim (`git init`, `add`, `commit`, `remote`, `push`). Também empacotei o analisador em uma imagem Docker e testei rodando com e sem volume, escrevi os testes com pytest e configurei o GitHub Actions para rodá-los a cada push.
 
 ## Próximos passos
 
-- Receber o caminho do log e o limite de suspeita como argumentos na linha de comando
+- Receber o limite de suspeita como argumento na linha de comando
 - Mostrar os usuários tentados por cada IP
 - Publicar a imagem no Docker Hub
