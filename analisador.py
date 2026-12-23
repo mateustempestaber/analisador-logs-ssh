@@ -2,15 +2,18 @@ import sys
 
 LIMITE_SUSPEITO = 3
 
-def contar_falhas(caminho):
+def contar_falhas_em_linhas(linhas):
     falhas_por_ip = {}
-    with open(caminho, encoding="utf-8") as log:
-        for linha in log:
-            if "Failed password for" in linha:
-                partes = linha.split()
-                ip = partes[partes.index("from") + 1]
-                falhas_por_ip[ip] = falhas_por_ip.get(ip, 0) + 1
+    for linha in linhas:
+        if "Failed password for" in linha:
+            partes = linha.split()
+            ip = partes[partes.index("from") + 1]
+            falhas_por_ip[ip] = falhas_por_ip.get(ip, 0) + 1
     return falhas_por_ip
+
+def contar_falhas(caminho):
+    with open(caminho, encoding="utf-8") as log:
+        return contar_falhas_em_linhas(log)
 
 def montar_relatorio(falhas_por_ip):
     linhas = ["RELATORIO DE LOGINS FALHOS", "=" * 30]
