@@ -1,0 +1,41 @@
+LIMITE_SUSPEITO = 3
+
+
+def contar_falhas(caminho):
+    falhas_por_ip = {}
+    with open(caminho, encoding="utf-8") as log:
+        for linha in log:
+            if "Failed password for" in linha:
+                partes = linha.split()
+                ip = partes[partes.index("from") + 1]
+                falhas_por_ip[ip] = falhas_por_ip.get(ip, 0) + 1
+    return falhas_por_ip
+
+
+def montar_relatorio(falhas_por_ip):
+    linhas = ["RELATORIO DE LOGINS FALHOS", "=" * 30]
+    total = sum(falhas_por_ip.values())
+    linhas.append(f"Total de falhas: {total}")
+    linhas.append("")
+    for ip, qtd in falhas_por_ip.items():
+        alerta = "  <-- SUSPEITO" if qtd >= LIMITE_SUSPEITO else ""
+        linhas.append(f"{ip}: {qtd} falhas{alerta}")
+    return "\n".join(linhas)
+
+
+def main():
+    try:
+        falhas = contar_falhas("auth.log")
+    except FileNotFoundError:
+        print("Erro: arquivo auth.log nao encontrado.")
+        return
+
+    relatorio = montar_relatorio(falhas)
+    print(relatorio)
+
+    with open("relatorio.txt", "w", encoding="utf-8") as arquivo:
+        arquivo.write(relatorio)
+    print("\nRelatorio salvo em relatorio.txt")
+
+
+main()
