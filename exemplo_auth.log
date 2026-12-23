@@ -1,0 +1,6 @@
+2026-12-21T19:15:43.034435+00:00 soc-lab-ubuntu sshd-session[1542]: Failed password for mateus from 192.168.1.44 port 53956 ssh2
+2026-12-21T19:15:55.299621+00:00 soc-lab-ubuntu sshd-session[1542]: Failed password for mateus from 192.168.1.44 port 53956 ssh2
+2026-12-21T19:15:59.848143+00:00 soc-lab-ubuntu sshd-session[1542]: Failed password for mateus from 192.168.1.44 port 53956 ssh2
+2026-12-21T19:18:34.178162+00:00 soc-lab-ubuntu sshd-session[1554]: Failed password for invalid user admin from 192.168.1.44 port 53959 ssh2
+2026-12-21T19:18:38.383214+00:00 soc-lab-ubuntu sshd-session[1554]: Failed password for invalid user admin from 192.168.1.44 port 53959 ssh2
+2026-12-21T19:18:42.484217+00:00 soc-lab-ubuntu sshd-session[1554]: Failed password for invalid user admin from 192.168.1.44 port 53959 ssh2
