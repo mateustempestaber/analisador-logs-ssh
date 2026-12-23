@@ -26,6 +26,43 @@ python analisador.py
 
 Para analisar um log real de um servidor Linux, copie o `/var/log/auth.log` do servidor para a pasta do projeto com o nome `auth.log`.
 
+## Como usar com Docker
+
+Requisitos: Docker. Não precisa ter Python instalado, porque a imagem já traz o Python.
+
+Construir a imagem:
+
+```bash
+git clone https://github.com/mateustempestaber/analisador-logs-ssh.git
+cd analisador-logs-ssh
+docker build -t analisador-logs .
+```
+
+Rodar com o log de exemplo que vai dentro da imagem:
+
+```bash
+docker run --rm analisador-logs
+```
+
+Rodar com um log real, usando um volume. A pasta atual do PC é ligada ao `/app` do container: ele lê o `auth.log` da pasta e o `relatorio.txt` é salvo nela.
+
+```bash
+# PowerShell
+docker run --rm -v "${PWD}:/app" analisador-logs
+
+# Linux / Git Bash
+docker run --rm -v "$(pwd):/app" analisador-logs
+```
+
+| Parte | O que faz |
+|---|---|
+| `build -t analisador-logs .` | Cria a imagem a partir do `Dockerfile` da pasta atual e dá o nome `analisador-logs` |
+| `run` | Cria um container a partir da imagem e roda o `CMD` (`python analisador.py`) |
+| `--rm` | Apaga o container quando o script termina (a imagem continua) |
+| `-v pasta_do_PC:/app` | Liga uma pasta do PC à pasta `/app` do container |
+
+O `Dockerfile` usa a imagem oficial `python:3.12-slim` como base, copia o script e o log de exemplo para `/app` e define o comando que roda quando o container inicia.
+
 ## Exemplo de saída
 
 ```
@@ -58,16 +95,23 @@ ValueError: list.index(x): x not in list
 
 **Correção:** filtrar por `"Failed password for"`, texto que só aparece em tentativas de login reais.
 
+## Problemas que encontrei no Docker
+
+**`pull access denied for analisador-logs, repository does not exist`:** rodei o `docker run` antes do `docker build`. Como a imagem não existia no PC, o Docker tentou baixá-la do Docker Hub, onde ela não existe. A solução foi construir a imagem antes com `docker build`.
+
+**O `relatorio.txt` não aparecia na pasta:** sem volume, o relatório é salvo dentro do container, e o `--rm` apaga o container quando o script termina. Com `-v`, o relatório passou a ser salvo na pasta do PC.
+
 ## Arquivos
 
 - `analisador.py`: o script
 - `exemplo_auth.log`: log de exemplo com 6 tentativas falhas, gerado no meu lab
+- `Dockerfile`: receita da imagem Docker do analisador
 - `.gitignore`: impede que o log real do servidor e o relatório gerado sejam enviados ao GitHub
 
-O projeto foi versionado com Git e publicado no GitHub por mim (`git init`, `add`, `commit`, `remote`, `push`).
+O projeto foi versionado com Git e publicado no GitHub por mim (`git init`, `add`, `commit`, `remote`, `push`). Também empacotei o analisador em uma imagem Docker e testei rodando com e sem volume.
 
 ## Próximos passos
 
 - Receber o caminho do log e o limite de suspeita como argumentos na linha de comando
 - Mostrar os usuários tentados por cada IP
-- Rodar o script dentro de um container Docker
+- Publicar a imagem no Docker Hub
