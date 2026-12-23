@@ -42,4 +42,5 @@ def main():
     print()
     print("Relatorio salvo em relatorio.txt")
 
-main()
+if __name__ == "__main__":
+    main()

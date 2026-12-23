@@ -1,2 +1,4 @@
 auth.log
 relatorio.txt
+__pycache__/
+.pytest_cache/
